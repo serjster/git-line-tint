@@ -19,7 +19,7 @@
   "scripts": {
     "test": "node --test test/diff.test.js test/git.test.js test/property.test.js test/extension.test.js",
     "test:vscode": "node test/integration/run.js",
-    "package": "vsce package --allow-missing-repository",
+    "package": "vsce package",
     "lint": "eslint .",
     "typecheck": "tsc -p jsconfig.json",
     "bench": "node --expose-gc scripts/bench.js",
@@ -136,5 +136,13 @@
   "galleryBanner": {
     "color": "#1e2128",
     "theme": "dark"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/serjster/git-line-tint.git"
+  },
+  "bugs": {
+    "url": "https://github.com/serjster/git-line-tint/issues"
+  },
+  "homepage": "https://github.com/serjster/git-line-tint#readme"
 }
