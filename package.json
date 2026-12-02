@@ -1,7 +1,7 @@
 {
   "name": "git-line-tint",
   "displayName": "Git Line Tint",
-  "description": "Tints editor lines by git state: one shade for unstaged (working tree) changes, another for staged changes.",
+  "description": "Tints editor lines by git state: one colour and marker for unstaged (working tree) changes, another for staged changes. Colour-blind friendly.",
   "version": "0.1.0",
   "publisher": "SergioSoldado",
   "engines": {
@@ -45,6 +45,22 @@
           "type": "boolean",
           "default": true,
           "description": "Draw a thin line where lines were deleted."
+        },
+        "gitLineTint.unstagedColor": {
+          "type": "string",
+          "default": "",
+          "format": "color-hex",
+          "pattern": "^$|^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
+          "patternErrorMessage": "Use #RRGGBB or #RRGGBBAA, or leave empty for the theme default.",
+          "markdownDescription": "Colour for unstaged (working tree) lines, as `#RRGGBB` or `#RRGGBBAA`. With `#RRGGBB` the line background uses that colour at about 19% opacity; with `#RRGGBBAA` the alpha you give is used. The bar at the left of the line and the deletion rule use the colour at full strength. Leave empty to use the theme colour `gitLineTint.unstagedBackground`."
+        },
+        "gitLineTint.stagedColor": {
+          "type": "string",
+          "default": "",
+          "format": "color-hex",
+          "pattern": "^$|^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
+          "patternErrorMessage": "Use #RRGGBB or #RRGGBBAA, or leave empty for the theme default.",
+          "markdownDescription": "Colour for staged lines, as `#RRGGBB` or `#RRGGBBAA`. With `#RRGGBB` the line background uses that colour at about 19% opacity; with `#RRGGBBAA` the alpha you give is used. The bar at the left of the line and the deletion rule use the colour at full strength. Leave empty to use the theme colour `gitLineTint.stagedBackground`."
         }
       }
     },
@@ -53,40 +69,40 @@
         "id": "gitLineTint.unstagedBackground",
         "description": "Background of lines with unstaged (working tree) changes.",
         "defaults": {
-          "dark": "#e2c08d24",
-          "light": "#b8860b26",
-          "highContrast": "#e2c08d40",
-          "highContrastLight": "#89550340"
+          "dark": "#ff9e3d30",
+          "light": "#e8590c26",
+          "highContrast": "#ff9e3d59",
+          "highContrastLight": "#b3470052"
         }
       },
       {
         "id": "gitLineTint.stagedBackground",
         "description": "Background of lines with staged changes.",
         "defaults": {
-          "dark": "#81b88b24",
-          "light": "#2e8b3d26",
-          "highContrast": "#81b88b40",
-          "highContrastLight": "#37602040"
+          "dark": "#4d9fff30",
+          "light": "#1c6fd626",
+          "highContrast": "#4d9fff59",
+          "highContrastLight": "#0b4fa852"
         }
       },
       {
-        "id": "gitLineTint.unstagedDeletedBorder",
-        "description": "Line drawn where unstaged changes deleted lines.",
+        "id": "gitLineTint.unstagedBorder",
+        "description": "Dotted bar at the left of unstaged lines, and the dotted rule where unstaged changes deleted lines.",
         "defaults": {
-          "dark": "#e2c08db0",
-          "light": "#b8860bb0",
-          "highContrast": "#e2c08d",
-          "highContrastLight": "#895503"
+          "dark": "#ff9e3d",
+          "light": "#c2500a",
+          "highContrast": "#ffb366",
+          "highContrastLight": "#8f3a00"
         }
       },
       {
-        "id": "gitLineTint.stagedDeletedBorder",
-        "description": "Line drawn where staged changes deleted lines.",
+        "id": "gitLineTint.stagedBorder",
+        "description": "Solid bar at the left of staged lines, and the solid rule where staged changes deleted lines.",
         "defaults": {
-          "dark": "#81b88bb0",
-          "light": "#2e8b3db0",
-          "highContrast": "#81b88b",
-          "highContrastLight": "#376020"
+          "dark": "#4d9fff",
+          "light": "#1c6fd6",
+          "highContrast": "#80bbff",
+          "highContrastLight": "#0b4fa8"
         }
       }
     ]
@@ -112,14 +128,16 @@
   "license": "MIT",
   "icon": "images/icon.png",
   "keywords": [
-    "git",
-    "staged",
-    "unstaged",
+    "accessibility",
+    "changes",
+    "colorblind",
     "diff",
+    "git",
     "highlight",
     "line",
+    "staged",
     "tint",
-    "changes"
+    "unstaged"
   ],
   "extensionKind": [
     "workspace"

@@ -16,29 +16,58 @@ const KINDS = [
   'stagedDeletedEnd',
 ];
 
-function createTypes() {
-  const tint = (color) =>
+// Staged and unstaged differ in three ways, so the difference does not rest on
+// telling two hues apart: colour (blue / orange, a pair that stays distinct
+// under the common forms of colour blindness), brightness, and line style
+// (staged is solid, unstaged is dotted).
+const STYLE = { staged: 'solid', unstaged: 'dotted' };
+
+const HEX = /^#(?:[0-9a-f]{6}|[0-9a-f]{8})$/i;
+const DEFAULT_ALPHA = '30'; // about 19%, used when a custom colour has no alpha of its own
+
+/** Colours for one kind: the user's `gitLineTint.<kind>Color` if set and valid, else the theme's. */
+function palette(kind, cfg, log) {
+  const custom = (cfg.get(`${kind}Color`, '') || '').trim();
+  if (custom) {
+    if (HEX.test(custom)) {
+      const solid = custom.slice(0, 7);
+      return { background: custom.length === 9 ? custom : solid + DEFAULT_ALPHA, border: solid };
+    }
+    log.warn(`gitLineTint.${kind}Color "${custom}" is not #RRGGBB or #RRGGBBAA; using the theme colour`);
+  }
+  return {
+    background: new vscode.ThemeColor(`gitLineTint.${kind}Background`),
+    border: new vscode.ThemeColor(`gitLineTint.${kind}Border`),
+  };
+}
+
+function createTypes(cfg, log) {
+  const colors = { staged: palette('staged', cfg, log), unstaged: palette('unstaged', cfg, log) };
+  const tint = (kind) =>
     vscode.window.createTextEditorDecorationType({
       isWholeLine: true,
-      backgroundColor: new vscode.ThemeColor(color),
+      backgroundColor: colors[kind].background,
+      borderStyle: STYLE[kind],
+      borderWidth: '0 0 0 2px',
+      borderColor: colors[kind].border,
     });
   // Lines removed before a line: rule above it. Removed after the last line: rule below it.
-  const deleted = (color, borderWidth) =>
+  const deleted = (kind, borderWidth) =>
     vscode.window.createTextEditorDecorationType({
       isWholeLine: true,
-      borderStyle: 'solid',
+      borderStyle: STYLE[kind],
       borderWidth,
-      borderColor: new vscode.ThemeColor(color),
+      borderColor: colors[kind].border,
     });
   const above = '2px 0 0 0';
   const below = '0 0 2px 0';
   return {
-    unstaged: tint('gitLineTint.unstagedBackground'),
-    staged: tint('gitLineTint.stagedBackground'),
-    unstagedDeleted: deleted('gitLineTint.unstagedDeletedBorder', above),
-    stagedDeleted: deleted('gitLineTint.stagedDeletedBorder', above),
-    unstagedDeletedEnd: deleted('gitLineTint.unstagedDeletedBorder', below),
-    stagedDeletedEnd: deleted('gitLineTint.stagedDeletedBorder', below),
+    unstaged: tint('unstaged'),
+    staged: tint('staged'),
+    unstagedDeleted: deleted('unstaged', above),
+    stagedDeleted: deleted('staged', above),
+    unstagedDeletedEnd: deleted('unstaged', below),
+    stagedDeletedEnd: deleted('staged', below),
   };
 }
 
@@ -59,7 +88,6 @@ function toRanges(lines) {
  */
 function activate(context, deps = {}) {
   const loadBlobs = deps.readBlobs || readBlobs;
-  const types = createTypes();
   const output = vscode.window.createOutputChannel('Git Line Tint', { log: true });
   const warned = new Set();
   /** Each distinct problem is logged once, not once per refresh. */
@@ -84,6 +112,8 @@ function activate(context, deps = {}) {
   let gitTimer;
 
   const config = () => vscode.workspace.getConfiguration('gitLineTint');
+  let types = createTypes(config(), log);
+  const disposeTypes = () => Object.values(types).forEach((type) => type.dispose());
 
   function gitPath() {
     const configured = vscode.workspace.getConfiguration('git').get('path');
@@ -183,7 +213,7 @@ function activate(context, deps = {}) {
   }
 
   context.subscriptions.push(
-    ...Object.values(types),
+    { dispose: disposeTypes },
     output,
     vscode.window.onDidChangeVisibleTextEditors(refreshAll),
     vscode.workspace.onDidChangeTextDocument((e) => {
@@ -203,7 +233,10 @@ function activate(context, deps = {}) {
       if (state.focused) gitStateChanged();
     }),
     vscode.workspace.onDidChangeConfiguration((e) => {
-      if (e.affectsConfiguration('gitLineTint')) refreshAll();
+      if (!e.affectsConfiguration('gitLineTint')) return;
+      disposeTypes(); // colours may have changed; disposing also clears what was painted
+      types = createTypes(config(), log);
+      refreshAll();
     }),
     vscode.commands.registerCommand('gitLineTint.toggle', () => {
       const cfg = config();

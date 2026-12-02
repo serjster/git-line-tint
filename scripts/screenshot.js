@@ -23,39 +23,44 @@ const CODE =
 const PORT = 9339;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// The demo file explains itself: each block says what its tint means.
-const COMMITTED = `// No tint: this code is unchanged since the last commit.
+// The demo file documents itself: each block shows the settings.json entry that
+// controls the tint it is drawn with, and the screenshot really uses those values.
+function demo({ staged, unstaged }) {
+  const committed = `// Unchanged since the last commit: no tint.
 function committed() {
   return 'nothing to see here';
 }
 `;
-const STAGED = `
-// Green: this is what a STAGED change looks like.
-// It was added with "git add" and is waiting to be committed.
+  const stagedBlock = `
+// Staged with "git add": solid bar.
+// "gitLineTint.stagedColor": "${staged}"
 function staged() {
   return 'ready to commit';
 }
 `;
-const UNSTAGED = `
-// Amber: this is what an UNSTAGED change looks like.
-// It was edited in the working tree and is not staged yet.
+  const unstagedBlock = `
+// Not staged yet: dotted bar.
+// "gitLineTint.unstagedColor": "${unstaged}"
 function unstaged() {
   return 'still work in progress';
 }
 `;
-const DELETED = `const removedOne = 'this line was deleted';
-const removedTwo = 'and so was this one';
-`;
-const tail = (deleted) => `
-// The thin line below marks where two lines were deleted.
+  const tail = (deleted) => `
+// Deleted lines leave a rule.  "gitLineTint.showDeletions": true
 ${deleted}module.exports = { committed };
 `;
+  const removed = `const removedOne = 'this line was deleted';
+const removedTwo = 'and so was this one';
+`;
+  return {
+    head: committed + tail(removed),
+    index: committed + stagedBlock + tail(removed),
+    work: committed + stagedBlock + unstagedBlock + tail(''),
+  };
+}
 
-const HEAD = COMMITTED + tail(DELETED);
-const INDEX = COMMITTED + STAGED + tail(DELETED);
-const WORK = COMMITTED + STAGED + UNSTAGED + tail('');
-
-function makeRepo(tmp) {
+function makeRepo(tmp, colors) {
+  const { head: HEAD, index: INDEX, work: WORK } = demo(colors);
   const repo = path.join(tmp, 'shop');
   fs.mkdirSync(repo);
   const git = (...args) => execFileSync('git', args, { cwd: repo, stdio: 'pipe' });
@@ -100,15 +105,17 @@ async function cdp(wsUrl) {
   };
 }
 
-async function shoot(theme, outFile) {
+async function shoot(theme, colors, outFile) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'git-line-tint-shot-'));
-  const { repo, file } = makeRepo(tmp);
+  const { repo, file } = makeRepo(tmp, colors);
   const userDir = path.join(tmp, 'user-data', 'User');
   fs.mkdirSync(userDir, { recursive: true });
   fs.writeFileSync(
     path.join(userDir, 'settings.json'),
     JSON.stringify({
       'workbench.colorTheme': theme,
+      'gitLineTint.stagedColor': colors.staged,
+      'gitLineTint.unstagedColor': colors.unstaged,
       'workbench.startupEditor': 'none',
       'workbench.tips.enabled': false,
       'workbench.secondarySideBar.defaultVisibility': 'hidden',
@@ -179,8 +186,8 @@ async function shoot(theme, outFile) {
 
 (async () => {
   if (!CODE) throw new Error('VS Code not found; set VSCODE_BIN');
-  await shoot('Default Dark Modern', path.join(root, 'images', 'screenshot-dark.png'));
-  await shoot('Default Light Modern', path.join(root, 'images', 'screenshot-light.png'));
+  await shoot('Default Dark Modern', { staged: '#4d9fff', unstaged: '#ff9e3d' }, path.join(root, 'images', 'screenshot-dark.png'));
+  await shoot('Default Light Modern', { staged: '#1c6fd6', unstaged: '#e8590c' }, path.join(root, 'images', 'screenshot-light.png'));
 })().catch((err) => {
   console.error(err);
   process.exit(1);

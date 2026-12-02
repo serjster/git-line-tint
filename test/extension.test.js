@@ -98,6 +98,7 @@ Module._load = function (request, ...rest) {
 const extension = require('../extension');
 
 test.beforeEach(() => {
+  for (const k of Object.keys(settings)) delete settings[k];
   Object.assign(settings, DEFAULTS);
   gitListeners.length = 0;
   outputLines.length = 0;
@@ -108,10 +109,10 @@ test.beforeEach(() => {
 const NONE = {
   unstagedBackground: [],
   stagedBackground: [],
-  unstagedDeletedBorder: [],
-  stagedDeletedBorder: [],
-  unstagedDeletedBorderEnd: [],
-  stagedDeletedBorderEnd: [],
+  unstagedBorder: [],
+  stagedBorder: [],
+  unstagedBorderEnd: [],
+  stagedBorderEnd: [],
 };
 
 async function until(what, actual, expected, timeoutMs = 5000) {
@@ -134,7 +135,7 @@ function makeEditor(file, scheme = 'file') {
     setDecorations(type, ranges) {
       const o = type.opts;
       let key = (o.backgroundColor || o.borderColor).id.replace('gitLineTint.', '');
-      if (o.borderWidth && o.borderWidth.startsWith('0')) key += 'End';
+      if (!o.backgroundColor && o.borderWidth.startsWith('0')) key += 'End';
       editor.decorations[key] = ranges.map((r) => [r.sl, r.el]);
     },
   };
@@ -181,7 +182,7 @@ const INITIAL = {
   ...NONE,
   unstagedBackground: [[0, 0], [4, 4]],
   stagedBackground: [[2, 2], [6, 7]],
-  stagedDeletedBorder: [[5, 5]],
+  stagedBorder: [[5, 5]],
 };
 
 test('tints staged and unstaged lines of a real repo', async (t) => {
@@ -233,7 +234,7 @@ test('showDeletions:false keeps the tints and drops the deletion rules', async (
   const { editor, api } = await scenario(t);
   settings.showDeletions = false;
   await api.refreshAll();
-  assert.deepEqual(editor.decorations, { ...INITIAL, stagedDeletedBorder: [] });
+  assert.deepEqual(editor.decorations, { ...INITIAL, stagedBorder: [] });
 });
 
 test('closing a document forgets its state', async (t) => {
@@ -264,8 +265,8 @@ test('lines deleted at the end of a file without a final newline are ruled below
   await activate(t, [editor]).ready;
   assert.deepEqual(editor.decorations, {
     ...NONE,
-    unstagedDeletedBorderEnd: [[0, 0]],
-    stagedDeletedBorderEnd: [[0, 0]],
+    unstagedBorderEnd: [[0, 0]],
+    stagedBorderEnd: [[0, 0]],
   });
 });
 
@@ -365,4 +366,56 @@ test('the git.path setting is used, and a broken one is reported once in the out
   await api.refreshAll();
   assert.equal(outputLines.length, 2, outputLines.join('\n')); // HEAD and index, each once
   assert.match(outputLines[0], /^warn: .*git executable not found/);
+});
+
+test('staged and unstaged differ by line style as well as colour', (t) => {
+  const made = [];
+  const original = vscode.window.createTextEditorDecorationType;
+  vscode.window.createTextEditorDecorationType = (opts) => {
+    made.push(opts);
+    return original(opts);
+  };
+  t.after(() => (vscode.window.createTextEditorDecorationType = original));
+  activate(t, []);
+  const styleOf = (id) => [...new Set(made.filter((o) => o.borderColor.id === id).map((o) => o.borderStyle))];
+  assert.deepEqual(styleOf('gitLineTint.stagedBorder'), ['solid']);
+  assert.deepEqual(styleOf('gitLineTint.unstagedBorder'), ['dotted']);
+  const tints = made.filter((o) => o.backgroundColor);
+  assert.equal(tints.length, 2);
+  for (const o of tints) assert.equal(o.borderWidth, '0 0 0 2px'); // a left bar on every tinted line
+});
+
+test('gitLineTint.stagedColor / unstagedColor override the theme colours, live', async (t) => {
+  let made = [];
+  const original = vscode.window.createTextEditorDecorationType;
+  vscode.window.createTextEditorDecorationType = (opts) => {
+    made.push(opts);
+    return original(opts);
+  };
+  t.after(() => (vscode.window.createTextEditorDecorationType = original));
+  activate(t, []);
+  const tintOf = (style) => made.find((o) => o.backgroundColor && o.borderStyle === style);
+  assert.equal(tintOf('solid').backgroundColor.id, 'gitLineTint.stagedBackground'); // theme default
+
+  made = [];
+  settings.stagedColor = '#00AAFF'; // no alpha: default opacity is applied
+  settings.unstagedColor = '#ff550080'; // explicit alpha is kept
+  listeners.config({ affectsConfiguration: (section) => section === 'gitLineTint' });
+  assert.equal(made.length, 6, 'all decoration types are rebuilt');
+  assert.deepEqual(
+    [tintOf('solid').backgroundColor, tintOf('solid').borderColor],
+    ['#00AAFF30', '#00AAFF']
+  );
+  assert.deepEqual(
+    [tintOf('dotted').backgroundColor, tintOf('dotted').borderColor],
+    ['#ff550080', '#ff5500']
+  );
+
+  made = [];
+  settings.stagedColor = 'blue'; // not a hex colour: fall back and say so
+  listeners.config({ affectsConfiguration: (section) => section === 'gitLineTint' });
+  assert.equal(tintOf('solid').backgroundColor.id, 'gitLineTint.stagedBackground');
+  assert.match(outputLines.join('\n'), /stagedColor "blue" is not #RRGGBB/);
+  delete settings.stagedColor;
+  delete settings.unstagedColor;
 });

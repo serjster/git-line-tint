@@ -2,42 +2,59 @@
 
 See what is staged and what is not, line by line, without leaving the editor.
 
-![Git Line Tint in a dark theme: staged lines tinted green, unstaged lines tinted amber](images/screenshot-dark.png)
+![Git Line Tint in a dark theme: staged lines blue with a solid bar, unstaged lines orange with a dotted bar](images/screenshot-dark.png)
 
 ![Git Line Tint in a light theme](images/screenshot-light.png)
 
 Tints whole editor lines by their git state:
 
-| Line state | Default tint | Colour id |
-|---|---|---|
-| Changed in the working tree, not staged | amber | `gitLineTint.unstagedBackground` |
-| Staged (in the index, not yet committed) | green | `gitLineTint.stagedBackground` |
-| Lines deleted here, unstaged / staged | thin amber / green rule where they were (above the next line, or below the last line) | `gitLineTint.unstagedDeletedBorder`, `gitLineTint.stagedDeletedBorder` |
+| Line state | How it looks | Setting | Theme colour ids |
+|---|---|---|---|
+| Staged (in the index, not yet committed) | blue tint, solid bar at the left | `gitLineTint.stagedColor` | `gitLineTint.stagedBackground`, `gitLineTint.stagedBorder` |
+| Changed in the working tree, not staged | orange tint, dotted bar at the left | `gitLineTint.unstagedColor` | `gitLineTint.unstagedBackground`, `gitLineTint.unstagedBorder` |
+| Lines deleted here | thin rule where they were (above the next line, or below the last line): solid if staged, dotted if not | `gitLineTint.showDeletions` | the two border colours above |
 
-A staged line that you edit again turns amber: the tint always describes the
+A staged line that you edit again turns orange: the tint always describes the
 line as it is in the editor right now, including unsaved edits. Untracked files
 and files outside a repository are left alone.
+
+## Colour-blind friendly
+
+Staged and unstaged never differ by hue alone. They differ in colour (blue and
+orange, a pair that stays apart under protanopia, deuteranopia and tritanopia),
+in brightness, and in line style: staged is always **solid**, unstaged is
+always **dotted**, both for the bar at the left of a line and for the deletion
+rule.
 
 ## Themes
 
 Dark, light and both high-contrast theme kinds each get their own default
-colours, chosen to stay readable behind syntax highlighting. The screenshots
-above are the built-in Dark Modern and Light Modern themes with no
-customisation.
+colours, chosen to stay readable behind syntax highlighting.
 
 ## Settings
 
-- `gitLineTint.enabled` (default `true`), also the command **Git Line Tint: Toggle**
-- `gitLineTint.showDeletions` (default `true`)
-
-Change the colours in `settings.json`:
+In `settings.json` (or the Settings UI, which shows a colour picker):
 
 ```json
-"workbench.colorCustomizations": {
-  "gitLineTint.unstagedBackground": "#ff990030",
-  "gitLineTint.stagedBackground": "#00cc6630"
+{
+  "gitLineTint.enabled": true,
+  "gitLineTint.showDeletions": true,
+  "gitLineTint.stagedColor": "#4d9fff",
+  "gitLineTint.unstagedColor": "#ff9e3d"
 }
 ```
+
+- `gitLineTint.enabled` (default `true`), also the command **Git Line Tint: Toggle**.
+- `gitLineTint.showDeletions` (default `true`): the rule where lines were deleted.
+- `gitLineTint.stagedColor`, `gitLineTint.unstagedColor` (default empty = theme
+  colour): `#RRGGBB` or `#RRGGBBAA`. With `#RRGGBB` the line background uses the
+  colour at about 19% opacity and the bar uses it at full strength; with
+  `#RRGGBBAA` your alpha is used for the background. Changes apply immediately.
+
+Theme authors, and anyone who wants different colours per theme, can set the
+four theme colours instead under `workbench.colorCustomizations`:
+`gitLineTint.stagedBackground`, `gitLineTint.stagedBorder`,
+`gitLineTint.unstagedBackground`, `gitLineTint.unstagedBorder`.
 
 ## Install
 
