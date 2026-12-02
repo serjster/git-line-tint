@@ -5,7 +5,8 @@
   "version": "0.1.0",
   "publisher": "local",
   "engines": {
-    "vscode": "^1.80.0"
+    "vscode": "^1.80.0",
+    "node": ">=22"
   },
   "categories": [
     "SCM Providers",
@@ -17,7 +18,8 @@
   ],
   "scripts": {
     "test": "node --test \"test/*.test.js\"",
-    "test:vscode": "node test/integration/run.js"
+    "test:vscode": "node test/integration/run.js",
+    "package": "npx --yes @vscode/vsce@4.1.1 package --skip-license --allow-missing-repository"
   },
   "contributes": {
     "commands": [
@@ -83,5 +85,9 @@
         }
       }
     ]
-  }
+  },
+  "files": [
+    "extension.js",
+    "lib/**"
+  ]
 }

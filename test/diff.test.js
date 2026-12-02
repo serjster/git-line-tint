@@ -42,9 +42,11 @@ test('diffLines agrees with a brute-force LCS on random input', () => {
         t[i][j] = a[i - 1] === b[j - 1] ? t[i - 1][j - 1] + 1 : Math.max(t[i - 1][j], t[i][j - 1]);
     return t[a.length][b.length];
   };
-  for (let run = 0; run < 300; run++) {
-    const a = Array.from({ length: rnd(30) }, () => 'abcd'[rnd(4)]);
-    const b = Array.from({ length: rnd(30) }, () => 'abcd'[rnd(4)]);
+  for (let run = 0; run < 3000; run++) {
+    const alphabet = 'abcdefgh'.slice(0, 2 + (run % 7));
+    const pick = () => alphabet[rnd(alphabet.length)];
+    const a = Array.from({ length: rnd(40) }, pick);
+    const b = Array.from({ length: rnd(40) }, pick);
     const map = [...diffLines(a, b)];
     const matched = map.filter((i) => i >= 0);
     assert.equal(matched.length, lcs(a, b), `${a.join('')} -> ${b.join('')}`);
@@ -65,6 +67,8 @@ test('deletionPositions reports pure deletions only', () => {
   assert.deepEqual(deletionPositions(diffLines(L('abc'), L('ab')), 3), [2]);
   assert.deepEqual(deletionPositions(diffLines(L('abc'), L('aXc')), 3), []);
   assert.deepEqual(deletionPositions(diffLines(L('abc'), L('abc')), 3), []);
+  // tail replaced, not deleted
+  assert.deepEqual(deletionPositions(diffLines(L('abc'), L('abX')), 3), []);
 });
 
 test('classify separates staged from unstaged lines', () => {
@@ -101,4 +105,41 @@ test('classify: deletions are positioned in buffer coordinates', () => {
   assert.deepEqual(r.staged, []);
   assert.deepEqual(r.stagedDeleted, [2]); // before 'c'
   assert.deepEqual(r.unstagedDeleted, [4]); // after last line
+});
+
+test('classify: two staged deletions landing on one buffer line are reported once', () => {
+  // staged: b and d deleted (index positions 1 and 2). unstaged: c rewritten,
+  // so both positions fall forward onto the buffer line holding e.
+  assert.deepEqual(classify(L('abcde'), L('ace'), L('aXe')).stagedDeleted, [2]);
+});
+
+test('diffLines handles thousands of scattered modifications exactly', () => {
+  const a = Array.from({ length: 10000 }, (_, i) => 'line ' + i);
+  const b = a.slice();
+  const modified = [];
+  for (let i = 3; i < b.length; i += 6) {
+    b[i] = 'changed ' + i;
+    modified.push(i);
+  }
+  assert.ok(modified.length > 1500);
+  const started = process.hrtime.bigint();
+  const map = diffLines(a, b);
+  const ms = Number(process.hrtime.bigint() - started) / 1e6;
+  const unmatched = [];
+  map.forEach((i, j) => {
+    if (i < 0) unmatched.push(j);
+    else assert.equal(i, j);
+  });
+  assert.deepEqual(unmatched, modified);
+  assert.ok(ms < 2000, `took ${ms} ms`);
+});
+
+test('diffLines stays bounded on two large unrelated files', () => {
+  const a = Array.from({ length: 50000 }, (_, i) => 'a' + i);
+  const b = Array.from({ length: 50000 }, (_, i) => 'b' + i);
+  const started = process.hrtime.bigint();
+  const map = diffLines(a, b);
+  const ms = Number(process.hrtime.bigint() - started) / 1e6;
+  assert.ok(map.every((i) => i === -1));
+  assert.ok(ms < 2000, `took ${ms} ms`);
 });

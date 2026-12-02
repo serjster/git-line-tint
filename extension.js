@@ -7,7 +7,14 @@ const { splitLines, classify } = require('./lib/diff');
 const MAX_LINES = 50000;
 const EDIT_DEBOUNCE_MS = 150;
 const GIT_DEBOUNCE_MS = 100;
-const KINDS = ['unstaged', 'staged', 'unstagedDeleted', 'stagedDeleted'];
+const KINDS = [
+  'unstaged',
+  'staged',
+  'unstagedDeleted',
+  'stagedDeleted',
+  'unstagedDeletedEnd',
+  'stagedDeletedEnd',
+];
 
 function createTypes() {
   const tint = (color) =>
@@ -15,18 +22,23 @@ function createTypes() {
       isWholeLine: true,
       backgroundColor: new vscode.ThemeColor(color),
     });
-  const deleted = (color) =>
+  // Lines removed before a line: rule above it. Removed after the last line: rule below it.
+  const deleted = (color, borderWidth) =>
     vscode.window.createTextEditorDecorationType({
       isWholeLine: true,
       borderStyle: 'solid',
-      borderWidth: '2px 0 0 0',
+      borderWidth,
       borderColor: new vscode.ThemeColor(color),
     });
+  const above = '2px 0 0 0';
+  const below = '0 0 2px 0';
   return {
     unstaged: tint('gitLineTint.unstagedBackground'),
     staged: tint('gitLineTint.stagedBackground'),
-    unstagedDeleted: deleted('gitLineTint.unstagedDeletedBorder'),
-    stagedDeleted: deleted('gitLineTint.stagedDeletedBorder'),
+    unstagedDeleted: deleted('gitLineTint.unstagedDeletedBorder', above),
+    stagedDeleted: deleted('gitLineTint.stagedDeletedBorder', above),
+    unstagedDeletedEnd: deleted('gitLineTint.unstagedDeletedBorder', below),
+    stagedDeletedEnd: deleted('gitLineTint.stagedDeletedBorder', below),
   };
 }
 
@@ -41,7 +53,12 @@ function toRanges(lines) {
   return ranges;
 }
 
-function activate(context) {
+/**
+ * @param {import('vscode').ExtensionContext} context
+ * @param {{readBlobs?: typeof readBlobs}} [deps] replaceable I/O, for tests
+ */
+function activate(context, deps = {}) {
+  const loadBlobs = deps.readBlobs || readBlobs;
   const types = createTypes();
   /** uri -> Promise<{head, index}>; dropped whenever git state may have changed. */
   const blobCache = new Map();
@@ -58,7 +75,7 @@ function activate(context) {
     const key = doc.uri.toString();
     let blobs = blobCache.get(key);
     if (!blobs) {
-      blobs = readBlobs(doc.uri.fsPath);
+      blobs = loadBlobs(doc.uri.fsPath);
       blobCache.set(key, blobs);
     }
     return blobs;
@@ -71,14 +88,14 @@ function activate(context) {
     const { head, index } = await getBlobs(doc);
     if (index === null) return null; // untracked, ignored, or not in a repository
     const result = classify(splitLines(head), splitLines(index), splitLines(doc.getText()));
-    if (!cfg.get('showDeletions', true)) {
-      result.unstagedDeleted = [];
-      result.stagedDeleted = [];
-    }
+    const showDeletions = cfg.get('showDeletions', true);
     const lastLine = doc.lineCount - 1;
-    const clamp = (lines) => [...new Set(lines.map((l) => Math.min(l, lastLine)))];
-    result.unstagedDeleted = clamp(result.unstagedDeleted);
-    result.stagedDeleted = clamp(result.stagedDeleted);
+    for (const kind of ['unstagedDeleted', 'stagedDeleted']) {
+      const positions = showDeletions ? result[kind] : [];
+      result[kind] = positions.filter((l) => l <= lastLine);
+      // Only a file without a final newline has a position past its last line.
+      result[kind + 'End'] = positions.some((l) => l > lastLine) ? [lastLine] : [];
+    }
     return result;
   }
 

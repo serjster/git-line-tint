@@ -1,9 +1,15 @@
 'use strict';
 
+// HUMAN-ONLY: opens a window. Refuses to run when AGENT_RUN=1.
 // Launches a real VS Code (isolated profile, briefly opens a window) with this
 // extension loaded and runs index.js inside it.
 //   npm run test:vscode
 // Set VSCODE_BIN if VS Code is not in /Applications or on PATH as `code`.
+
+if (process.env.AGENT_RUN === '1') {
+  console.error('test:vscode opens a VS Code window on the screen; refusing under AGENT_RUN=1.');
+  process.exit(2);
+}
 
 const fs = require('node:fs');
 const os = require('node:os');
