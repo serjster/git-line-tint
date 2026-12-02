@@ -23,7 +23,8 @@
     "lint": "eslint .",
     "typecheck": "tsc -p jsconfig.json",
     "bench": "node --expose-gc scripts/bench.js",
-    "check": "npm run lint && npm run typecheck && npm test"
+    "check": "npm run lint && npm run typecheck && npm test",
+    "screenshots": "node scripts/screenshot.js"
   },
   "contributes": {
     "commands": [

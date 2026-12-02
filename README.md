@@ -1,5 +1,11 @@
 # Git Line Tint
 
+See what is staged and what is not, line by line, without leaving the editor.
+
+![Git Line Tint in a dark theme: staged lines tinted green, unstaged lines tinted amber](images/screenshot-dark.png)
+
+![Git Line Tint in a light theme](images/screenshot-light.png)
+
 Tints whole editor lines by their git state:
 
 | Line state | Default tint | Colour id |
@@ -11,6 +17,13 @@ Tints whole editor lines by their git state:
 A staged line that you edit again turns amber: the tint always describes the
 line as it is in the editor right now, including unsaved edits. Untracked files
 and files outside a repository are left alone.
+
+## Themes
+
+Dark, light and both high-contrast theme kinds each get their own default
+colours, chosen to stay readable behind syntax highlighting. The screenshots
+above are the built-in Dark Modern and Light Modern themes with no
+customisation.
 
 ## Settings
 
