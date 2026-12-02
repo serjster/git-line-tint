@@ -17,9 +17,13 @@
     "onStartupFinished"
   ],
   "scripts": {
-    "test": "node --test \"test/*.test.js\"",
+    "test": "node --test test/diff.test.js test/git.test.js test/property.test.js test/extension.test.js",
     "test:vscode": "node test/integration/run.js",
-    "package": "npx --yes @vscode/vsce@4.1.1 package --skip-license --allow-missing-repository"
+    "package": "vsce package --allow-missing-repository",
+    "lint": "eslint .",
+    "typecheck": "tsc -p jsconfig.json",
+    "bench": "node --expose-gc scripts/bench.js",
+    "check": "npm run lint && npm run typecheck && npm test"
   },
   "contributes": {
     "commands": [
@@ -88,6 +92,49 @@
   },
   "files": [
     "extension.js",
-    "lib/**"
-  ]
+    "lib/**",
+    "images/icon.png",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.7",
+    "@types/vscode": "^1.80.0",
+    "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "^4.1.1",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
+    "typescript": "^7.0.2"
+  },
+  "license": "MIT",
+  "icon": "images/icon.png",
+  "keywords": [
+    "git",
+    "staged",
+    "unstaged",
+    "diff",
+    "highlight",
+    "line",
+    "tint",
+    "changes"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "Git Line Tint reads file versions through git, which can run filters configured by the repository."
+    },
+    "virtualWorkspaces": {
+      "supported": false,
+      "description": "Git Line Tint needs a local git checkout."
+    }
+  },
+  "galleryBanner": {
+    "color": "#1e2128",
+    "theme": "dark"
+  }
 }

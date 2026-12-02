@@ -143,3 +143,34 @@ test('diffLines stays bounded on two large unrelated files', () => {
   assert.ok(map.every((i) => i === -1));
   assert.ok(ms < 2000, `took ${ms} ms`);
 });
+
+test('diffLines on large inputs with many repeated lines returns only real, ordered matches', () => {
+  let seed = 99;
+  const rnd = (n) => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n;
+  for (let run = 0; run < 20; run++) {
+    // a mix of unique lines and a small pool of repeated ones ("}", "", ...)
+    const line = () => (rnd(3) ? 'u' + rnd(1e9) : 'r' + rnd(5));
+    const a = Array.from({ length: 600 + rnd(600) }, line);
+    const b = a.slice();
+    for (let edits = 40 + rnd(200); edits > 0; edits--) {
+      const at = rnd(b.length);
+      const op = rnd(4);
+      if (op === 0) b.splice(at, 1);
+      else if (op === 1) b.splice(at, 0, line());
+      else if (op === 2) b[at] = line();
+      else b.splice(at, 0, ...b.splice(rnd(b.length), 1 + rnd(5))); // move a block
+    }
+    const map = [...diffLines(a, b)];
+    let last = -1;
+    let matched = 0;
+    map.forEach((i, j) => {
+      if (i < 0) return;
+      assert.equal(a[i], b[j]);
+      assert.ok(i > last, 'matches must increase');
+      last = i;
+      matched++;
+    });
+    // Not required to be minimal here, but it must not give up: most lines survive the edits.
+    assert.ok(matched > b.length * 0.6, `only ${matched} of ${b.length} matched`);
+  }
+});

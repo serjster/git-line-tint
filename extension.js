@@ -2,7 +2,7 @@
 
 const vscode = require('vscode');
 const { readBlobs } = require('./lib/git');
-const { splitLines, classify } = require('./lib/diff');
+const { splitLines, diffLines, classify } = require('./lib/diff');
 
 const MAX_LINES = 50000;
 const EDIT_DEBOUNCE_MS = 150;
@@ -60,7 +60,21 @@ function toRanges(lines) {
 function activate(context, deps = {}) {
   const loadBlobs = deps.readBlobs || readBlobs;
   const types = createTypes();
-  /** uri -> Promise<{head, index}>; dropped whenever git state may have changed. */
+  const output = vscode.window.createOutputChannel('Git Line Tint', { log: true });
+  const warned = new Set();
+  /** Each distinct problem is logged once, not once per refresh. */
+  const log = {
+    warn(message) {
+      if (warned.has(message)) return;
+      warned.add(message);
+      output.warn(message);
+    },
+  };
+  /**
+   * uri -> Promise of the git side of the comparison (HEAD and index lines and
+   * the diff between them). It does not depend on the buffer, so typing reuses
+   * it; dropped whenever git state may have changed.
+   */
   const blobCache = new Map();
   /** uri -> latest refresh number, so a slow refresh cannot overwrite a newer one. */
   const latest = new Map();
@@ -71,23 +85,42 @@ function activate(context, deps = {}) {
 
   const config = () => vscode.workspace.getConfiguration('gitLineTint');
 
-  function getBlobs(doc) {
+  function gitPath() {
+    const configured = vscode.workspace.getConfiguration('git').get('path');
+    const first = Array.isArray(configured) ? configured[0] : configured;
+    return typeof first === 'string' && first ? first : 'git';
+  }
+
+  async function loadBase(doc) {
+    const { head, index } = await loadBlobs(doc.uri.fsPath, { gitPath: gitPath(), log });
+    if (index === null) return null; // untracked, ignored, or not in a repository
+    const headLines = splitLines(head);
+    const indexLines = splitLines(index);
+    return { headLines, indexLines, indexToHead: diffLines(headLines, indexLines) };
+  }
+
+  function getBase(doc) {
     const key = doc.uri.toString();
-    let blobs = blobCache.get(key);
-    if (!blobs) {
-      blobs = loadBlobs(doc.uri.fsPath);
-      blobCache.set(key, blobs);
+    let base = blobCache.get(key);
+    if (!base) {
+      base = loadBase(doc);
+      blobCache.set(key, base);
     }
-    return blobs;
+    return base;
   }
 
   async function compute(doc) {
     const cfg = config();
     if (!cfg.get('enabled', true)) return null;
     if (doc.uri.scheme !== 'file' || doc.lineCount > MAX_LINES) return null;
-    const { head, index } = await getBlobs(doc);
-    if (index === null) return null; // untracked, ignored, or not in a repository
-    const result = classify(splitLines(head), splitLines(index), splitLines(doc.getText()));
+    const base = await getBase(doc);
+    if (!base) return null;
+    const result = classify(
+      base.headLines,
+      base.indexLines,
+      splitLines(doc.getText()),
+      base.indexToHead
+    );
     const showDeletions = cfg.get('showDeletions', true);
     const lastLine = doc.lineCount - 1;
     for (const kind of ['unstagedDeleted', 'stagedDeleted']) {
@@ -99,7 +132,10 @@ function activate(context, deps = {}) {
     return result;
   }
 
+  const isVisible = (doc) => vscode.window.visibleTextEditors.some((e) => e.document === doc);
+
   async function refreshDocument(doc) {
+    if (!isVisible(doc)) return; // nothing to paint; it is refreshed when it becomes visible
     const key = doc.uri.toString();
     const ticket = (latest.get(key) || 0) + 1;
     latest.set(key, ticket);
@@ -107,7 +143,7 @@ function activate(context, deps = {}) {
     try {
       result = await compute(doc);
     } catch (err) {
-      console.error('git-line-tint:', err);
+      output.error(err instanceof Error ? err : String(err));
     }
     if (latest.get(key) !== ticket) return;
     applied.set(key, result);
@@ -142,12 +178,13 @@ function activate(context, deps = {}) {
       context.subscriptions.push(api.onDidOpenRepository(watch));
     } catch (err) {
       // Built-in git extension disabled: we still refresh on focus and edits.
-      console.warn('git-line-tint: git extension unavailable', err);
+      output.warn(`built-in git extension unavailable: ${err}`);
     }
   }
 
   context.subscriptions.push(
     ...Object.values(types),
+    output,
     vscode.window.onDidChangeVisibleTextEditors(refreshAll),
     vscode.workspace.onDidChangeTextDocument((e) => {
       const key = e.document.uri.toString();

@@ -10,10 +10,13 @@ const Module = require('node:module');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { execFileSync } = require('node:child_process');
+const { readBlobs: realReadBlobs } = require('../lib/git');
+const { makeRepo } = require('./helpers');
 
 const DEFAULTS = { enabled: true, showDeletions: true };
 const settings = { ...DEFAULTS };
+const gitSettings = {};
+const outputLines = [];
 const listeners = {};
 const commands = {};
 const gitListeners = [];
@@ -56,12 +59,20 @@ const vscode = {
   window: {
     visibleTextEditors: [],
     createTextEditorDecorationType: (opts) => ({ opts, dispose() {} }),
+    createOutputChannel: () => ({
+      warn: (m) => outputLines.push('warn: ' + m),
+      error: (m) => outputLines.push('error: ' + m),
+      dispose() {},
+    }),
     onDidChangeVisibleTextEditors: event('visibleEditors'),
     onDidChangeWindowState: event('windowState'),
   },
   workspace: {
-    getConfiguration: () => ({
-      get: (k, d) => (k in settings ? settings[k] : d),
+    getConfiguration: (section) => ({
+      get: (k, d) => {
+        const values = section === 'git' ? gitSettings : settings;
+        return k in values ? values[k] : d;
+      },
       update: async (k, v) => {
         settings[k] = v;
         listeners.config({ affectsConfiguration: (section) => section === 'gitLineTint' });
@@ -89,6 +100,8 @@ const extension = require('../extension');
 test.beforeEach(() => {
   Object.assign(settings, DEFAULTS);
   gitListeners.length = 0;
+  outputLines.length = 0;
+  delete gitSettings.path;
   vscode.window.visibleTextEditors = [];
 });
 
@@ -112,17 +125,6 @@ async function until(what, actual, expected, timeoutMs = 5000) {
       await new Promise((r) => setTimeout(r, 10));
     }
   }
-}
-
-function makeRepo(t) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'git-line-tint-'));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const git = (...args) => execFileSync('git', args, { cwd: dir, stdio: 'pipe' });
-  git('init', '-q');
-  git('config', 'user.email', 'test@example.invalid');
-  git('config', 'user.name', 'test');
-  git('config', 'commit.gpgsign', 'false');
-  return { dir, git };
 }
 
 function makeEditor(file, scheme = 'file') {
@@ -314,4 +316,53 @@ test('untracked files and files outside a repository are left alone', async (t) 
   });
   await activate(t, editors).ready;
   for (const editor of editors) assert.deepEqual(editor.decorations, NONE);
+});
+
+test('typing reuses the git side: no new git read per keystroke', async (t) => {
+  const { dir, git } = makeRepo(t);
+  const file = path.join(dir, 'a.txt');
+  fs.writeFileSync(file, 'one\ntwo\n');
+  git('add', '.');
+  git('commit', '-q', '-m', 'init');
+  let reads = 0;
+  const readBlobs = (...args) => {
+    reads++;
+    return realReadBlobs(...args);
+  };
+  const editor = makeEditor(file);
+  await activate(t, [editor], { readBlobs }).ready;
+  assert.equal(reads, 1);
+  for (const text of ['one\ntwo\nthree\n', 'one\ntwo\nthree\nfour\n']) {
+    editor.text = text;
+    listeners.textChanged({ document: editor.document });
+  }
+  await until('tint after typing', () => editor.decorations.unstagedBackground, [[2, 3]]);
+  assert.equal(reads, 1);
+});
+
+test('an edit to a document no editor shows does no work', async (t) => {
+  let reads = 0;
+  const readBlobs = async () => {
+    reads++;
+    return { head: null, index: null };
+  };
+  const hidden = makeEditor(path.join(os.tmpdir(), 'git-line-tint-hidden.txt'));
+  activate(t, [], { readBlobs });
+  listeners.textChanged({ document: hidden.document });
+  await new Promise((r) => setTimeout(r, 400)); // well past the 150 ms edit debounce
+  assert.equal(reads, 0);
+  assert.deepEqual(hidden.decorations, {});
+});
+
+test('the git.path setting is used, and a broken one is reported once in the output channel', async (t) => {
+  const { editor, api } = await scenario(t);
+  assert.deepEqual(outputLines, []);
+  gitSettings.path = ['/nonexistent/bin/git'];
+  listeners.windowState({ focused: true });
+  await until('no tint without git', () => editor.decorations, NONE);
+  listeners.windowState({ focused: true });
+  await new Promise((r) => setTimeout(r, 300));
+  await api.refreshAll();
+  assert.equal(outputLines.length, 2, outputLines.join('\n')); // HEAD and index, each once
+  assert.match(outputLines[0], /^warn: .*git executable not found/);
 });
