@@ -1,0 +1,29 @@
+name: Publish
+
+# Publishes to the VS Code Marketplace when a version tag (v0.1.1, ...) is pushed.
+# Uses Marketplace Trusted Publishing (OIDC): no token or secret is stored.
+# The publisher needs a Trusted Publishing policy for this repository and this
+# workflow file name.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Tag must match the version in package.json
+        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - run: npm run check
+      - run: npx vsce publish --oidc
