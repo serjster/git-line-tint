@@ -1,0 +1,87 @@
+{
+  "name": "git-line-tint",
+  "displayName": "Git Line Tint",
+  "description": "Tints editor lines by git state: one shade for unstaged (working tree) changes, another for staged changes.",
+  "version": "0.1.0",
+  "publisher": "local",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "SCM Providers",
+    "Other"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "scripts": {
+    "test": "node --test \"test/*.test.js\"",
+    "test:vscode": "node test/integration/run.js"
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "gitLineTint.toggle",
+        "title": "Git Line Tint: Toggle"
+      }
+    ],
+    "configuration": {
+      "title": "Git Line Tint",
+      "properties": {
+        "gitLineTint.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Tint lines that have unstaged or staged git changes."
+        },
+        "gitLineTint.showDeletions": {
+          "type": "boolean",
+          "default": true,
+          "description": "Draw a thin line where lines were deleted."
+        }
+      }
+    },
+    "colors": [
+      {
+        "id": "gitLineTint.unstagedBackground",
+        "description": "Background of lines with unstaged (working tree) changes.",
+        "defaults": {
+          "dark": "#e2c08d24",
+          "light": "#b8860b26",
+          "highContrast": "#e2c08d40",
+          "highContrastLight": "#89550340"
+        }
+      },
+      {
+        "id": "gitLineTint.stagedBackground",
+        "description": "Background of lines with staged changes.",
+        "defaults": {
+          "dark": "#81b88b24",
+          "light": "#2e8b3d26",
+          "highContrast": "#81b88b40",
+          "highContrastLight": "#37602040"
+        }
+      },
+      {
+        "id": "gitLineTint.unstagedDeletedBorder",
+        "description": "Line drawn where unstaged changes deleted lines.",
+        "defaults": {
+          "dark": "#e2c08db0",
+          "light": "#b8860bb0",
+          "highContrast": "#e2c08d",
+          "highContrastLight": "#895503"
+        }
+      },
+      {
+        "id": "gitLineTint.stagedDeletedBorder",
+        "description": "Line drawn where staged changes deleted lines.",
+        "defaults": {
+          "dark": "#81b88bb0",
+          "light": "#2e8b3db0",
+          "highContrast": "#81b88b",
+          "highContrastLight": "#376020"
+        }
+      }
+    ]
+  }
+}

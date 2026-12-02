@@ -1,0 +1,83 @@
+'use strict';
+
+// Runs inside a real VS Code extension host (see run.js). The workspace is a
+// temporary git repo prepared by run.js: a.txt has one staged and one unstaged
+// modified line.
+
+const vscode = require('vscode');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+
+async function until(what, fn, timeoutMs = 15000) {
+  const deadline = Date.now() + timeoutMs;
+  let last;
+  while (Date.now() < deadline) {
+    last = fn();
+    if (last === true) return;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error(`timed out waiting for: ${what} (last state: ${JSON.stringify(last)})`);
+}
+
+const same = (actual, expected) => {
+  try {
+    assert.deepEqual(actual, expected);
+    return true;
+  } catch {
+    return actual;
+  }
+};
+
+async function main() {
+  const dir = vscode.workspace.workspaceFolders[0].uri.fsPath;
+  const file = path.join(dir, 'a.txt');
+  const steps = [];
+
+  const ext = vscode.extensions.getExtension('local.git-line-tint');
+  assert.ok(ext, 'extension is installed in the host');
+  const api = await ext.activate();
+  steps.push('activated');
+
+  const doc = await vscode.workspace.openTextDocument(file);
+  const editor = await vscode.window.showTextDocument(doc);
+  const lines = () => {
+    const r = api.getLines(doc.uri);
+    return r && { unstaged: r.unstaged, staged: r.staged };
+  };
+
+  // 1. Opening the file tints it, with no manual refresh.
+  await until('initial tint', () => same(lines(), { unstaged: [3], staged: [1] }));
+  steps.push('initial tint: unstaged [3], staged [1]');
+
+  // 2. Typing in the editor (unsaved) updates the tint.
+  await editor.edit((b) => b.insert(new vscode.Position(0, 0), 'typed\n'));
+  await until('tint after typing', () => same(lines(), { unstaged: [0, 4], staged: [2] }));
+  steps.push('after typing: unstaged [0,4], staged [2]');
+  await vscode.commands.executeCommand('workbench.action.files.revert');
+  await until('tint after revert', () => same(lines(), { unstaged: [3], staged: [1] }));
+
+  // 3. Staging from outside VS Code is noticed through the git extension.
+  execFileSync('git', ['add', 'a.txt'], { cwd: dir });
+  await until('tint after git add', () => same(lines(), { unstaged: [], staged: [1, 3] }));
+  steps.push('after external `git add`: unstaged [], staged [1,3]');
+
+  // 4. The toggle command clears the tint.
+  await vscode.commands.executeCommand('gitLineTint.toggle');
+  await until('tint cleared by toggle', () => same(lines(), null));
+  steps.push('toggle command clears tint');
+
+  return steps;
+}
+
+exports.run = async () => {
+  const out = process.env.GIT_LINE_TINT_RESULT;
+  try {
+    const steps = await main();
+    fs.writeFileSync(out, JSON.stringify({ ok: true, steps }, null, 2));
+  } catch (err) {
+    fs.writeFileSync(out, JSON.stringify({ ok: false, error: String(err.stack || err) }, null, 2));
+    throw err;
+  }
+};
