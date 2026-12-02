@@ -3,3 +3,4 @@ node_modules/
 .critic/
 .vscode-test/
 test-results/
+branding/
