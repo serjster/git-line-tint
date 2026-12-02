@@ -84,9 +84,17 @@ async function main() {
   await vscode.window.showTextDocument(doc, vscode.ViewColumn.One);
 
   // 3. Staging from outside VS Code is noticed through the git extension.
+  // The built-in Git extension rescans only while the window has focus, and so
+  // does our own focus fallback; an unfocused window (some CI runners) cannot
+  // show this, so the step is recorded as skipped there instead of failing.
   execFileSync('git', ['add', 'a.txt'], { cwd: dir });
-  await until('tint after git add', () => same(lines(), { unstaged: [], staged: [1, 3] }));
-  steps.push('after external `git add`: unstaged [], staged [1,3]');
+  const focused = vscode.window.state.focused;
+  if (focused) {
+    await until('tint after git add (window focused)', () => same(lines(), { unstaged: [], staged: [1, 3] }));
+    steps.push('after external `git add`: unstaged [], staged [1,3]');
+  } else {
+    steps.push('SKIPPED external `git add` check: the VS Code window does not have focus');
+  }
 
   // 4. The toggle command clears the tint.
   await vscode.commands.executeCommand('gitLineTint.toggle');

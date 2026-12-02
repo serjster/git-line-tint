@@ -87,6 +87,9 @@ What that means in practice:
   - in files over about 250 lines the diff may, in rare cases with moved or
     repeated lines, tint a few more lines than a minimal diff would. It never
     leaves a changed line untinted.
+- Changes made outside VS Code (for example `git add` in a separate terminal)
+  show up when the VS Code window next has focus, not while it is in the
+  background.
 - Not supported: untrusted workspaces (git may run repository-configured
   filters) and virtual workspaces (no local checkout).
 
