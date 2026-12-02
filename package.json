@@ -3,7 +3,7 @@
   "displayName": "Git Line Tint",
   "description": "Tints editor lines by git state: one shade for unstaged (working tree) changes, another for staged changes.",
   "version": "0.1.0",
-  "publisher": "local",
+  "publisher": "SergioSoldado",
   "engines": {
     "vscode": "^1.80.0",
     "node": ">=22"

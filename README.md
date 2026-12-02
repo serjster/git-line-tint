@@ -116,7 +116,7 @@ VS Code cannot read decorations back, so the extension exports what it last
 applied. Treat the returned object as read-only.
 
 ```js
-const api = vscode.extensions.getExtension('local.git-line-tint').exports;
+const api = vscode.extensions.getExtension('SergioSoldado.git-line-tint').exports;
 await api.refreshAll();
 api.getLines(document.uri); // { unstaged, staged, unstagedDeleted, ... } as 0-based line numbers, or null
 ```
