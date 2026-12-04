@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - Semantic Map settings: `gitLineTint.map.colors`, `gitLineTint.map.depthShade` and
   `gitLineTint.map.labelLevels`.
