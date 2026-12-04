@@ -2,7 +2,7 @@
   "name": "git-line-tint",
   "displayName": "Git Line Tint",
   "description": "Tints editor lines by git state: one colour and marker for unstaged (working tree) changes, another for staged changes. Colour-blind friendly. Optional semantic map of the file.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "publisher": "SergioSoldado",
   "engines": {
     "vscode": "^1.80.0",

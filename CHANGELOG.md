@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- Shorter README: what the extension does, its settings and limits.
+
 ## 0.2.0
 
 - New, experimental and off by default: the **Semantic Map**, a view in the secondary side bar
