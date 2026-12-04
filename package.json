@@ -1,8 +1,8 @@
 {
   "name": "git-line-tint",
   "displayName": "Git Line Tint",
-  "description": "Tints editor lines by git state: one colour and marker for unstaged (working tree) changes, another for staged changes. Colour-blind friendly.",
-  "version": "0.1.0",
+  "description": "Tints editor lines by git state: one colour and marker for unstaged (working tree) changes, another for staged changes. Colour-blind friendly. Optional semantic map of the file.",
+  "version": "0.2.0",
   "publisher": "SergioSoldado",
   "engines": {
     "vscode": "^1.80.0",
@@ -17,7 +17,7 @@
     "onStartupFinished"
   ],
   "scripts": {
-    "test": "node --test test/diff.test.js test/git.test.js test/property.test.js test/extension.test.js",
+    "test": "node --test test/diff.test.js test/git.test.js test/property.test.js test/structure.test.js test/languages.test.js test/extension.test.js",
     "test:vscode": "node test/integration/run.js",
     "package": "vsce package",
     "lint": "eslint .",
@@ -31,6 +31,10 @@
       {
         "command": "gitLineTint.toggle",
         "title": "Git Line Tint: Toggle"
+      },
+      {
+        "command": "gitLineTint.showMap",
+        "title": "Git Line Tint: Show Semantic Map (experimental)"
       }
     ],
     "configuration": {
@@ -61,6 +65,11 @@
           "pattern": "^$|^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
           "patternErrorMessage": "Use #RRGGBB or #RRGGBBAA, or leave empty for the theme default.",
           "markdownDescription": "Colour for staged lines, as `#RRGGBB` or `#RRGGBBAA`. With `#RRGGBB` the line background uses that colour at about 19% opacity; with `#RRGGBBAA` the alpha you give is used. The bar at the left of the line and the deletion rule use the colour at full strength. Leave empty to use the theme colour `gitLineTint.stagedBackground`."
+        },
+        "gitLineTint.semanticMap": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Experimental, off by default. Show the **Semantic Map** in the secondary side bar (on the right): the active file drawn as an outline, with a colour per kind of declaration, darker shades for nested blocks, the names of types and functions, and the staged / unstaged marks. The command **Git Line Tint: Show Semantic Map** turns this on and opens the view. VS Code does not let an extension replace the built-in minimap; turn that off with `editor.minimap.enabled` if you want only this one."
         }
       }
     },
@@ -105,12 +114,32 @@
           "highContrastLight": "#0b4fa8"
         }
       }
-    ]
+    ],
+    "views": {
+      "gitLineTintMap": [
+        {
+          "type": "webview",
+          "id": "gitLineTint.map",
+          "name": "Semantic Map",
+          "when": "config.gitLineTint.semanticMap"
+        }
+      ]
+    },
+    "viewsContainers": {
+      "secondarySidebar": [
+        {
+          "id": "gitLineTintMap",
+          "title": "Semantic Map",
+          "icon": "images/map.svg"
+        }
+      ]
+    }
   },
   "files": [
     "extension.js",
     "lib/**",
     "images/icon.png",
+    "images/map.svg",
     "README.md",
     "CHANGELOG.md",
     "LICENSE"
@@ -135,6 +164,9 @@
     "git",
     "highlight",
     "line",
+    "map",
+    "minimap",
+    "outline",
     "staged",
     "tint",
     "unstaged"

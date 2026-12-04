@@ -3,6 +3,7 @@
 const vscode = require('vscode');
 const { readBlobs } = require('./lib/git');
 const { splitLines, diffLines, classify } = require('./lib/diff');
+const { createMap } = require('./lib/map');
 
 const MAX_LINES = 50000;
 const EDIT_DEBOUNCE_MS = 150;
@@ -177,6 +178,7 @@ function activate(context, deps = {}) {
     }
     if (latest.get(key) !== ticket) return;
     applied.set(key, result);
+    map.tintChanged(doc);
     for (const editor of vscode.window.visibleTextEditors) {
       if (editor.document !== doc) continue;
       for (const kind of KINDS) {
@@ -250,12 +252,15 @@ function activate(context, deps = {}) {
     }
   );
 
+  const getLines = (uri) => applied.get(uri.toString()) || null;
+  const map = createMap(context, { getLines });
+
   watchGit();
   return {
     ready: refreshAll(),
     refreshAll,
     /** Line numbers last applied to a document, or null if it is not tinted. */
-    getLines: (uri) => applied.get(uri.toString()) || null,
+    getLines,
   };
 }
 

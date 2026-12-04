@@ -20,8 +20,11 @@ const outputLines = [];
 const listeners = {};
 const commands = {};
 const gitListeners = [];
+/** name -> every subscriber of the current activation (the extension and its map both listen). */
+const subscribers = {};
 const event = (name) => (fn) => {
-  listeners[name] = fn;
+  (subscribers[name] ||= []).push(fn);
+  listeners[name] = (...args) => subscribers[name].forEach((f) => f(...args));
   return { dispose() {} };
 };
 
@@ -66,6 +69,9 @@ const vscode = {
     }),
     onDidChangeVisibleTextEditors: event('visibleEditors'),
     onDidChangeWindowState: event('windowState'),
+    onDidChangeActiveTextEditor: event('activeEditor'),
+    onDidChangeTextEditorVisibleRanges: event('visibleRanges'),
+    registerWebviewViewProvider: () => ({ dispose() {} }),
   },
   workspace: {
     getConfiguration: (section) => ({
@@ -104,6 +110,7 @@ test.beforeEach(() => {
   outputLines.length = 0;
   delete gitSettings.path;
   vscode.window.visibleTextEditors = [];
+  for (const name of Object.keys(subscribers)) delete subscribers[name];
 });
 
 const NONE = {

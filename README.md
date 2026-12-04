@@ -31,6 +31,56 @@ rule.
 Dark, light and both high-contrast theme kinds each get their own default
 colours, chosen to stay readable behind syntax highlighting.
 
+## Semantic Map (experimental)
+
+Off by default. The quickest way in is the command
+**Git Line Tint: Show Semantic Map**, which turns it on and opens it. Setting
+`"gitLineTint.semanticMap": true` yourself adds a **Semantic Map** tab to the
+secondary side bar, next to Chat; when that bar is narrow the tab is under its
+"Additional Views" (`...`) button.
+
+![The Semantic Map in a dark theme: an outline of the file beside the editor](images/screenshot-map-dark.png)
+
+![The Semantic Map in a light theme](images/screenshot-map-light.png)
+
+The map sits in the secondary side bar (on the right) and draws the active file
+as an outline instead of a miniature of its text:
+
+- **Names** of the declarations: types, functions, methods and top-level
+  values, in white with a black outline. Nested declarations are indented into
+  columns, so with classes and methods the methods start at half width.
+  Loops, branches and callbacks are not named.
+- **Colour by kind**, for each top-level declaration: classes and structs
+  yellow, interfaces and enums green, functions pink, everything else grey.
+- **Darker with depth**: everything nested inside a declaration keeps its
+  colour and gets darker with each level, so deep nesting stands out.
+- **Git state**: staged and unstaged lines get a checkerboard tint in the same
+  blue and orange as the editor, and a mark at the right edge that is solid for
+  staged and dotted for unstaged.
+- **Navigation**: a frame shows what the editor is displaying; click or drag to
+  scroll there. Hovering shows the path of the block under the pointer.
+
+The colours come from the Okabe-Ito colour-blind-safe set, without its blues and
+oranges, which are left to git. Under simulated protanopia, deuteranopia and
+tritanopia any two kinds stay clearly apart at the same depth.
+
+Structure comes from the language's own symbols when a language extension is
+installed, and from braces or indentation when not, so it works either way. It
+is checked on TypeScript, Rust, C, C++ and Python.
+
+Limits:
+
+- VS Code does not let an extension replace or draw on the built-in minimap, so
+  this is a separate view. Turn the built-in one off with
+  `"editor.minimap.enabled": false` if you want only this one.
+- It follows the active editor; there is one map, not one per editor.
+- Without a language extension, a name that comes after the closing brace (C's
+  `typedef enum { ... } name;`) is not shown, and braces inside multi-line
+  strings can confuse the block matching.
+- Files over 50,000 lines are not drawn.
+- It only does work while the view is visible: one symbol request per edit,
+  250 ms after you stop typing.
+
 ## Settings
 
 In `settings.json` (or the Settings UI, which shows a colour picker):
@@ -40,7 +90,8 @@ In `settings.json` (or the Settings UI, which shows a colour picker):
   "gitLineTint.enabled": true,
   "gitLineTint.showDeletions": true,
   "gitLineTint.stagedColor": "#4d9fff",
-  "gitLineTint.unstagedColor": "#ff9e3d"
+  "gitLineTint.unstagedColor": "#ff9e3d",
+  "gitLineTint.semanticMap": false
 }
 ```
 
@@ -50,6 +101,11 @@ In `settings.json` (or the Settings UI, which shows a colour picker):
   colour): `#RRGGBB` or `#RRGGBBAA`. With `#RRGGBB` the line background uses the
   colour at about 19% opacity and the bar uses it at full strength; with
   `#RRGGBBAA` your alpha is used for the background. Changes apply immediately.
+
+- `gitLineTint.semanticMap` (default `false`): show the experimental
+  [Semantic Map](#semantic-map-experimental), also the command
+  **Git Line Tint: Show Semantic Map**. The map uses `gitLineTint.stagedColor`
+  and `gitLineTint.unstagedColor` for its git marks.
 
 Theme authors, and anyone who wants different colours per theme, can set the
 four theme colours instead under `workbench.colorCustomizations`:
@@ -61,7 +117,7 @@ four theme colours instead under `workbench.colorCustomizations`:
 ```sh
 npm install
 npm run package
-code --install-extension git-line-tint-0.1.0.vsix
+code --install-extension git-line-tint-0.2.0.vsix
 ```
 
 If `code` is not on your PATH, either run
@@ -69,7 +125,7 @@ If `code` is not on your PATH, either run
 palette, or on macOS call it by its full path:
 
 ```sh
-"/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code" --install-extension git-line-tint-0.1.0.vsix
+"/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code" --install-extension git-line-tint-0.2.0.vsix
 ```
 
 Or open this folder in VS Code and press F5 to try it in a development host.
@@ -130,7 +186,7 @@ Requires Node 22 or later and git.
 ```sh
 npm install
 npm run check        # lint + type check + headless tests
-npm test             # headless tests only: diff, git reading, a property test against `git diff`, extension glue
+npm test             # headless tests only: diff, git reading, a property test against `git diff`, extension glue, map structure per language
 npm run test:vscode  # HUMAN-ONLY locally: opens a real, isolated VS Code window on your screen
 npm run bench        # the performance table above
 npm run package      # build the .vsix
