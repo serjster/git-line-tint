@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Semantic Map settings: `gitLineTint.map.colors`, `gitLineTint.map.depthShade` and
+  `gitLineTint.map.labelLevels`.
+- The README lists every setting with its default in one commented block.
+
 ## 0.2.1
 
 - Shorter README: what the extension does, its settings and limits.

@@ -17,7 +17,7 @@
     "onStartupFinished"
   ],
   "scripts": {
-    "test": "node --test test/diff.test.js test/git.test.js test/property.test.js test/structure.test.js test/languages.test.js test/extension.test.js",
+    "test": "node --test test/diff.test.js test/git.test.js test/property.test.js test/structure.test.js test/languages.test.js test/readme.test.js test/extension.test.js",
     "test:vscode": "node test/integration/run.js",
     "package": "vsce package",
     "lint": "eslint .",
@@ -43,20 +43,12 @@
         "gitLineTint.enabled": {
           "type": "boolean",
           "default": true,
-          "description": "Tint lines that have unstaged or staged git changes."
+          "description": "Tint lines that have staged or unstaged changes. Also the command \"Git Line Tint: Toggle\"."
         },
         "gitLineTint.showDeletions": {
           "type": "boolean",
           "default": true,
-          "description": "Draw a thin line where lines were deleted."
-        },
-        "gitLineTint.unstagedColor": {
-          "type": "string",
-          "default": "",
-          "format": "color-hex",
-          "pattern": "^$|^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
-          "patternErrorMessage": "Use #RRGGBB or #RRGGBBAA, or leave empty for the theme default.",
-          "markdownDescription": "Colour for unstaged (working tree) lines, as `#RRGGBB` or `#RRGGBBAA`. With `#RRGGBB` the line background uses that colour at about 19% opacity; with `#RRGGBBAA` the alpha you give is used. The bar at the left of the line and the deletion rule use the colour at full strength. Leave empty to use the theme colour `gitLineTint.unstagedBackground`."
+          "description": "Draw a thin rule where lines were deleted: solid if staged, dotted if not."
         },
         "gitLineTint.stagedColor": {
           "type": "string",
@@ -64,12 +56,91 @@
           "format": "color-hex",
           "pattern": "^$|^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
           "patternErrorMessage": "Use #RRGGBB or #RRGGBBAA, or leave empty for the theme default.",
-          "markdownDescription": "Colour for staged lines, as `#RRGGBB` or `#RRGGBBAA`. With `#RRGGBB` the line background uses that colour at about 19% opacity; with `#RRGGBBAA` the alpha you give is used. The bar at the left of the line and the deletion rule use the colour at full strength. Leave empty to use the theme colour `gitLineTint.stagedBackground`."
+          "description": "Staged lines: tinted, with a solid bar at the left. #RRGGBB or #RRGGBBAA; empty = the theme's blue."
+        },
+        "gitLineTint.unstagedColor": {
+          "type": "string",
+          "default": "",
+          "format": "color-hex",
+          "pattern": "^$|^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$",
+          "patternErrorMessage": "Use #RRGGBB or #RRGGBBAA, or leave empty for the theme default.",
+          "description": "Unstaged lines: tinted, with a dotted bar at the left. #RRGGBB or #RRGGBBAA; empty = the theme's orange."
         },
         "gitLineTint.semanticMap": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "Experimental, off by default. Show the **Semantic Map** in the secondary side bar (on the right): the active file drawn as an outline, with a colour per kind of declaration, darker shades for nested blocks, the names of types and functions, and the staged / unstaged marks. The command **Git Line Tint: Show Semantic Map** turns this on and opens the view. VS Code does not let an extension replace the built-in minimap; turn that off with `editor.minimap.enabled` if you want only this one."
+          "description": "Experimental. Show the Semantic Map: an outline of the file in the right-hand side bar. Also the command \"Git Line Tint: Show Semantic Map\"."
+        },
+        "gitLineTint.map.colors": {
+          "type": "object",
+          "additionalProperties": false,
+          "default": {
+            "class": "#F0E442",
+            "struct": "#F0E442",
+            "interface": "#009E73",
+            "enum": "#009E73",
+            "function": "#E05AA8",
+            "other": "#DCDCDC"
+          },
+          "properties": {
+            "class": {
+              "type": "string",
+              "format": "color-hex",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "patternErrorMessage": "Use #RRGGBB.",
+              "description": "Colour of a top-level class."
+            },
+            "struct": {
+              "type": "string",
+              "format": "color-hex",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "patternErrorMessage": "Use #RRGGBB.",
+              "description": "Colour of a top-level struct."
+            },
+            "interface": {
+              "type": "string",
+              "format": "color-hex",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "patternErrorMessage": "Use #RRGGBB.",
+              "description": "Colour of a top-level interface."
+            },
+            "enum": {
+              "type": "string",
+              "format": "color-hex",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "patternErrorMessage": "Use #RRGGBB.",
+              "description": "Colour of a top-level enum."
+            },
+            "function": {
+              "type": "string",
+              "format": "color-hex",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "patternErrorMessage": "Use #RRGGBB.",
+              "description": "Colour of a top-level function."
+            },
+            "other": {
+              "type": "string",
+              "format": "color-hex",
+              "pattern": "^#[0-9a-fA-F]{6}$",
+              "patternErrorMessage": "Use #RRGGBB.",
+              "description": "Colour of a top-level declaration of any other kind."
+            }
+          },
+          "description": "Map: colour of each top-level declaration, by kind, as #RRGGBB. Blue and orange are best left to the git marks."
+        },
+        "gitLineTint.map.depthShade": {
+          "type": "number",
+          "default": 0.78,
+          "minimum": 0.3,
+          "maximum": 1,
+          "description": "Map: how bright a nested block is compared with the block around it. 1 = no darkening."
+        },
+        "gitLineTint.map.labelLevels": {
+          "type": "integer",
+          "default": 10,
+          "minimum": 0,
+          "maximum": 10,
+          "description": "Map: how many levels of names to show (types, then their methods, ...). 0 = no names."
         }
       }
     },
